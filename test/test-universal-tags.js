@@ -214,6 +214,17 @@ const cases = [
             exclude_tags: 'status,memory,details,variables,analysis,ooc,note,draft,system,log,prex,options,summary,comment,so_seq'
         },
         expected: '　　真正的正文内容。'
+    },
+    {
+        name: 'HTML 注释包住的思维链闭标签不会吞掉后续正文',
+        input: '<think>思考过程<!--</think>-->\n<type>类型</type>\n<content><maintext><game>真正的正文内容。</game></maintext></content>',
+        settings: { include_tags: 'content,game,maintext', exclude_tags: 'status,memory,details,variables,analysis,ooc,note,draft,system,log' },
+        expected: '　　真正的正文内容。'
+    },
+    {
+        name: '普通 HTML 注释仍被完整剔除',
+        input: '前文<!-- Lorebook: 备注 -->后文',
+        expected: '　　前文后文'
     }
 ];
 

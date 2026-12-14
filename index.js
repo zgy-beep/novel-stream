@@ -1,5 +1,5 @@
 /**
- * SillyTavern 小说连载阅读扩展 (Novel Stream) · v2.3.3
+ * SillyTavern 小说连载阅读扩展 (Novel Stream) · v2.3.4
  *
  * 一句话：把每一轮 AI 回复清洗、编排成规范小说章节，随时一键导出整本 TXT。
  *
@@ -47,6 +47,12 @@
  * - 思考链 / 审稿报告里引用的未闭合转义标签会在还原后形成延伸到文末的假区间；
  *   黑名单移除改为“父块先处理，起点已落在已移除范围内的子块直接跳过”，
  *   不再让引用示例把后面的 <content> / <game> 一并截断。
+ *
+ * v2.3.4 变更（修复 HTML 注释吞掉思维链闭标签导致导出正文为空）：
+ * - 部分回复会把思维链闭标签包进 HTML 注释（如 </think_nya><!--</think>-->）；
+ *   原先先删注释会把 </think> 一并删掉，剩余的 <think> 未闭合，被当成延伸到文末的
+ *   辅助块，整篇正文被清空（导出提示「没有可导出的正文」）。现在注释内若是孤立的
+ *   单个闭合标签则保留该标签，其余注释照常剔除。
  */
 
 import { getContext, extension_settings as ext_settings_raw } from '../../../extensions.js';
@@ -157,7 +163,7 @@ const saveSettingsDebounced = ctx.saveSettingsDebounced || ssd_raw;
 
 const EXTENSION_NAME = 'autoSaveTxt';
 const DEFAULT_SETTINGS = {
-    version: '2.3.3',                 // 设置结构版本（仅 stamped，无迁移分支）
+    version: '2.3.4',                 // 设置结构版本（仅 stamped，无迁移分支）
     enabled: true,                    // 小说连载总开关
     chapter_style: 'numbered_floor',  // 章节标题样式: numbered_floor / numbered / separator / dialogue
     naming_rule: 'char_chat',         // 文件命名规则: char_chat (角色名 - 对话名) / char_only (仅角色名)
@@ -533,7 +539,8 @@ function cleanNovelText(rawText, settings = {}) {
     const tagTokens = /<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9_\-~.:#]*)(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>/g;
 
     // 前置清洗：彻底过滤 HTML 注释 (如 <!-- Lorebook: ... -->) 与 Markdown 多媒体图片
-    text = text.replace(/<!--[\s\S]*?-->/g, '');
+    // 思维链闭标签可能被包进 HTML 注释（如 <!--</think>-->）：只保留孤立的闭合标签，其余注释照常剔除
+    text = text.replace(/<!--([\s\S]*?)-->/g, (_m, inner) => /^\s*<\/\s*[a-zA-Z][^>]*>\s*$/.test(inner) ? inner : '');
     text = text.replace(/<\s*(script|style)(?=[\s>])(?:[^"'<>]|"[^"]*"|'[^']*')*>[\s\S]*?<\/\s*\1\s*>/gi, '');
     text = text.replace(/!\[(?:\\[^\n]|[^\]\\\n])*\]\((?:\\[^\n]|[^()"'\\\n]|"[^"\n]*"|'[^'\n]*'|\([^()\n]*\))*\)/g, '');
     text = text.replace(tagTokens, (token, _closing, name) => name.toLowerCase() === 'img' ? '' : token);

@@ -1089,7 +1089,7 @@ globalThis.toastr = Object.fromEntries(['info','error'].map(type => [type, messa
         console.log('\n=== ③ 内容排布（design.md §1.4）===');
         const heads = await dpage.evaluate(() => window.__api.headings());
         check('三个分区 heading 标题', heads.map((h) => h.title).join('|'), '连载设置|过滤设置|文件与导出');
-        check('三个分区 heading 徽标版本', heads.map((h) => h.badge).join('|'), 'v2.3.3|v2.3.3|v2.3.3');
+        check('三个分区 heading 徽标版本', heads.map((h) => h.badge).join('|'), 'v2.3.4|v2.3.4|v2.3.4');
         checkTrue('heading 均带 FA 图标', heads.every((h) => h.icon));
         check('连载 pane 子元素顺序（heading→状态行→feature开关→3 折叠组）',
             (await dpage.evaluate(() => window.__api.serialChildren())).join('|'),
