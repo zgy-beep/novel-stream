@@ -28,6 +28,7 @@ const ENGINE = [
     extract('isAuxiliaryTag', /function isAuxiliaryTag\(tagName\) \{[\s\S]*?\n\}/),
     extract('DEFAULT_SETTINGS', /const DEFAULT_SETTINGS = \{[\s\S]*?\n\};/),
     extract('parseTagList', /function parseTagList\(str\) \{[\s\S]*?\n\}/),
+    extract('decodeEscapedTagMarkup', /function decodeEscapedTagMarkup\(source\) \{[\s\S]*?\n\}/),
     extract('cleanNovelText', /function cleanNovelText\(rawText, settings = \{\}\) \{[\s\S]*?\n\}/),
     extract('cleanTextCache', /const cleanTextCache = new WeakMap\(\);/),
     extract('getCleanMessageSig', /function getCleanMessageSig\(settings\) \{[\s\S]*?\n\}/),

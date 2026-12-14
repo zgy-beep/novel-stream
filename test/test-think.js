@@ -29,6 +29,7 @@ const ENGINE = [
     extract('isAuxiliaryTag', /function isAuxiliaryTag\(tagName\) \{[\s\S]*?\n\}/),
     extract('DEFAULT_SETTINGS', /const DEFAULT_SETTINGS = \{[\s\S]*?\n\};/),
     extract('parseTagList', /function parseTagList\(str\) \{[\s\S]*?\n\}/),
+    extract('decodeEscapedTagMarkup', /function decodeEscapedTagMarkup\(source\) \{[\s\S]*?\n\}/),
     extract('cleanNovelText', /function cleanNovelText\(rawText, settings = \{\}\) \{[\s\S]*?\n\}/)
 ].join('\n\n');
 
@@ -83,6 +84,21 @@ const testCases = [
         input: '第一段。\n第二段。',
         settings: { indent_paragraphs: false },
         expected: '第一段。\n\n第二段。'
+    },
+    {
+        name: '测试10: HTML 转义的思维链标签同样自动剔除',
+        input: '&lt;think&gt;内部推理过程&lt;/think&gt;\n第一章\n经过转义后的正文。',
+        expected: '　　第一章\n\n　　经过转义后的正文。'
+    },
+    {
+        name: '测试11: JSON Unicode 转义与反斜杠转义的思维链标签同样剔除',
+        input: '\\u003cthink\\u003e内部推理\\u003c/think\\u003e\n正文保留。\\<cot\\>草稿\\</cot\\>',
+        expected: '　　正文保留。'
+    },
+    {
+        name: '测试12: 双重 HTML 实体与 JSON 转义的闭标签不会漏网',
+        input: '思考过程...&amp;lt;/think&amp;gt;\n第一章\n正文。',
+        expected: '　　第一章\n\n　　正文。'
     }
 ];
 

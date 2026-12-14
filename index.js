@@ -1,5 +1,5 @@
 /**
- * SillyTavern 小说连载阅读扩展 (Novel Stream) · v2.2.0
+ * SillyTavern 小说连载阅读扩展 (Novel Stream) · v2.3.2
  *
  * 一句话：把每一轮 AI 回复清洗、编排成规范小说章节，随时一键导出整本 TXT。
  *
@@ -36,6 +36,12 @@
  *   「自动」徽标（与清洗引擎共用 isAuxiliaryTag 判定，防漂移）。
  * - 渲染签名守门：扫描结果与两份名单均未变则跳过 DOM 重建，不打断用户连点。
  * - chips 限高滚动、触屏可点目标；名单变更实时同步输入框与折叠组摘要。
+ *
+ * v2.3.2 变更（修复转义标签无法捕获）：
+ * - 清洗引擎与标签检测器先还原 HTML 实体、数字实体、JSON Unicode 转义和反斜杠转义
+ *   的标签定界符，再执行白 / 黑名单与思维链剥离；支持 &lt;think&gt;、
+ *   \u003cthink\u003e、\<think\>、<\/think> 及双重转义。
+ * - 只还原标签定界符，不改写标签名和正文；原有白名单、黑名单和嵌套规则保持不变。
  */
 
 import { getContext, extension_settings as ext_settings_raw } from '../../../extensions.js';
@@ -146,7 +152,7 @@ const saveSettingsDebounced = ctx.saveSettingsDebounced || ssd_raw;
 
 const EXTENSION_NAME = 'autoSaveTxt';
 const DEFAULT_SETTINGS = {
-    version: '2.3.1',                 // 设置结构版本（仅 stamped，无迁移分支）
+    version: '2.3.2',                 // 设置结构版本（仅 stamped，无迁移分支）
     enabled: true,                    // 小说连载总开关
     chapter_style: 'numbered_floor',  // 章节标题样式: numbered_floor / numbered / separator / dialogue
     naming_rule: 'char_chat',         // 文件命名规则: char_chat (角色名 - 对话名) / char_only (仅角色名)
@@ -415,6 +421,29 @@ function parseTagList(str) {
         .filter(Boolean);
 }
 
+/**
+ * 还原被转义过的标签定界符，避免思维链里的 &lt;think&gt;、\u003cthink\u003e、
+ * \<think\> 或 JSON 转义的 <\/think> 无法被标签引擎识别。
+ * 最多还原三层，覆盖双重 HTML 实体与多层反斜杠；只处理定界符，不改写标签名和正文。
+ */
+function decodeEscapedTagMarkup(source) {
+    let text = String(source);
+    for (let pass = 0; pass < 3; pass++) {
+        const decoded = text
+            .replace(/&amp;/gi, '&')
+            .replace(/&lt;|&#0*60;|&#x0*3c;/gi, '<')
+            .replace(/&gt;|&#0*62;|&#x0*3e;/gi, '>')
+            .replace(/\\+u003c/gi, '<')
+            .replace(/\\+u003e/gi, '>')
+            .replace(/\\+u002f/gi, '/')
+            .replace(/\\([<>])/g, '$1')
+            .replace(/<\\+\//g, '</');
+        if (decoded === text) break;
+        text = decoded;
+    }
+    return text;
+}
+
 const messageTagCache = new WeakMap();
 
 /**
@@ -435,7 +464,7 @@ function scanChatTags(chatLog) {
         if (typeof text !== 'string' || !text) continue;
         let cached = messageTagCache.get(m);
         if (cached?.text !== text) {
-            const stripped = text
+            const stripped = decodeEscapedTagMarkup(text)
                 .replace(/<!--[\s\S]*?-->/g, '')
                 .replace(/<script(?=[\s>])[^>]*>[\s\S]*?<\/script>/gi, '')
                 .replace(/<style(?=[\s>])[^>]*>[\s\S]*?<\/style>/gi, '');
@@ -491,7 +520,7 @@ function toggleTagMembership(includeStr, excludeStr, tag, action) {
  */
 function cleanNovelText(rawText, settings = {}) {
     if (!rawText || typeof rawText !== 'string') return '';
-    let text = rawText
+    let text = decodeEscapedTagMarkup(rawText)
         .replace(/\r\n?|[\u2028\u2029]/g, '\n')
         .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');
     // 标签名必须完整匹配，自闭合标签不能作为包裹正文的开标签。

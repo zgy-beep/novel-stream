@@ -28,6 +28,7 @@ const ENGINE = [
     extract('isAuxiliaryTag', /function isAuxiliaryTag\(tagName\) \{[\s\S]*?\n\}/),
     extract('DEFAULT_SETTINGS', /const DEFAULT_SETTINGS = \{[\s\S]*?\n\};/),
     extract('parseTagList', /function parseTagList\(str\) \{[\s\S]*?\n\}/),
+    extract('decodeEscapedTagMarkup', /function decodeEscapedTagMarkup\(source\) \{[\s\S]*?\n\}/),
     extract('cleanNovelText', /function cleanNovelText\(rawText, settings = \{\}\) \{[\s\S]*?\n\}/)
 ].join('\n\n');
 
@@ -172,6 +173,34 @@ const cases = [
         name: '属性中的大于号和脚本内的伪闭标签不会污染或截断正文',
         input: '前<script>const tag = "</story>";</script><span title="A > B">中</span>后',
         expected: '　　前中后'
+    },
+    {
+        name: 'HTML 实体转义的正文标签可正常进入白名单提取',
+        input: '&lt;prex&gt;审稿报告&lt;/prex&gt;&lt;content&gt;&lt;maintext&gt;&lt;game&gt;正文内容&lt;/game&gt;&lt;/maintext&gt;&lt;/content&gt;',
+        settings: { include_tags: 'game' },
+        expected: '　　正文内容'
+    },
+    {
+        name: '转义后的辅助标签内部白名单不得入书',
+        input: '&lt;think&gt;&lt;story&gt;思考过程&lt;/story&gt;&lt;/think&gt;&lt;status&gt;状态&lt;/status&gt;&lt;story&gt;正文&lt;/story&gt;',
+        settings: { include_tags: 'story' },
+        expected: '　　正文'
+    },
+    {
+        name: '转义后的自定义黑名单标签可完整剔除',
+        input: '&lt;prex&gt;审稿报告&lt;/prex&gt;&lt;content&gt;&lt;maintext&gt;&lt;game&gt;正文内容&lt;/game&gt;&lt;/maintext&gt;&lt;/content&gt;',
+        settings: { exclude_tags: 'prex' },
+        expected: '　　正文内容'
+    },
+    {
+        name: 'JSON 转义的闭标签与普通开标签可配对剔除',
+        input: '<think>思考过程<\\/think>正文保留。',
+        expected: '　　正文保留。'
+    },
+    {
+        name: '数字 HTML 实体的思维链标签同样剔除',
+        input: '&#x3c;think&#x3e;推理&#x3c;/think&#x3e;正文保留。',
+        expected: '　　正文保留。'
     }
 ];
 

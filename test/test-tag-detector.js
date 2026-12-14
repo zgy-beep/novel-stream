@@ -32,6 +32,7 @@ const ENGINE = [
     extract('AUX_WORDS', /const AUX_WORDS = new Set\([^;]*\);/),
     extract('isAuxiliaryTag', /function isAuxiliaryTag\(tagName\) \{[\s\S]*?\n\}/),
     extract('parseTagList', /function parseTagList\(str\) \{[\s\S]*?\n\}/),
+    extract('decodeEscapedTagMarkup', /function decodeEscapedTagMarkup\(source\) \{[\s\S]*?\n\}/),
     extract('messageTagCache', /const messageTagCache = new WeakMap\(\);/),
     extract('scanChatTags', /function scanChatTags\(chatLog\) \{[\s\S]*?\n\}/),
     extract('toggleTagMembership', /function toggleTagMembership\([^)]*\) \{[\s\S]*?\n\}/)
@@ -116,6 +117,16 @@ check('auxiliary 标记与子串防误伤', aux.tags, [
     { tag: 'thought_2', count: 1, auxiliary: true }
 ]);
 check('isAuxiliaryTag 直判', [isAuxiliaryTag('agent-cot'), isAuxiliaryTag('Story'), isAuxiliaryTag('plan')], [true, false, true]);
+
+const escaped = scanChatTags([
+    { mes: '&lt;think&gt;想&lt;/think&gt;&lt;prex&gt;审稿&lt;/prex&gt;' },
+    { mes: '\\u003ccontent\\u003e正文\\u003c/content\\u003e' }
+]);
+check('HTML / Unicode 转义标签纳入检测器', escaped.tags, [
+    { tag: 'content', count: 1, auxiliary: false },
+    { tag: 'prex', count: 1, auxiliary: false },
+    { tag: 'think', count: 1, auxiliary: true }
+]);
 
 /* ---------- toggleTagMembership：增删与互斥 ---------- */
 check('加入白名单', toggleTagMembership('', 'status,ooc', 'story', 'include'), { include_tags: 'story', exclude_tags: 'status, ooc' });
