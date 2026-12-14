@@ -40,6 +40,7 @@ const ENGINE = [
     extract('getCleanMessageSig', /function getCleanMessageSig\(settings\) \{[\s\S]*?\n\}/),
     extract('getCleanedMessage', /function getCleanedMessage\(msg, settings, sig\) \{[\s\S]*?\n\}/),
     extract('chatHasUserMessage', /function chatHasUserMessage\(chatLog\) \{[\s\S]*?\n\}/),
+    extract('isHiddenStoryFloor', /function isHiddenStoryFloor\(message\) \{[\s\S]*?\n\}/),
     extract('interruptedStreamPlaceholders', /const interruptedStreamPlaceholders = new WeakMap\(\);/),
     extract('isInterruptedStreamPlaceholder', /function isInterruptedStreamPlaceholder\(message\) \{[\s\S]*?\n\}/),
     extract('computeChapters', /function computeChapters\(settings, chatLog\) \{[\s\S]*?\n\}/),
@@ -185,6 +186,32 @@ assertDeepEqual(computeChapterMap(baseSettings, null), {}, '测试 7.2: 非数�
     const [unfiltered] = computeChapters({ ...baseSettings, exclude_tags: '' }, chatLog);
     assert(unfiltered.text.includes('状态') && cleanTextCache.get(retained) !== before,
         '更换过滤规则后不能复用原来的清洗结果');
+}
+
+/* ---------- 9. 记忆插件隐藏的旧剧情楼层（is_system + extra.bbs_hidden） ---------- */
+{
+    const chatLog = [
+        { is_user: true, name: '你', is_system: true, extra: { bbs_hidden: true }, mes: '开场请求' },
+        { is_user: false, name: '艾莉丝', is_system: true, extra: { bbs_hidden: true }, mes: '隐藏的旧剧情正文。' },
+        { is_user: false, name: '艾莉丝', is_system: true, mes: '真正的系统消息。' },
+        { is_user: true, name: '你', mes: '继续' },
+        { is_user: false, name: '艾莉丝', mes: '最新回复。' }
+    ];
+    const hidden = computeChapters(baseSettings, chatLog);
+    assert(hidden.length === 2 && hidden[0].index === 1 && hidden[0].text.includes('隐藏的旧剧情正文。') && hidden[1].index === 4,
+        '测试 9.1: extra.bbs_hidden 的隐藏剧情楼入书，系统消息仍跳过');
+    assert(computeChapters({ ...baseSettings, include_user_dialogue: true }, chatLog).length === 4,
+        '测试 9.2: 开启主角对白后，隐藏的旧用户楼也算入书');
+    const onlyHiddenUser = [chatLog[0], chatLog[4]];
+    const onlyHiddenChapters = computeChapters(baseSettings, onlyHiddenUser);
+    assert(onlyHiddenChapters.length === 1 && onlyHiddenChapters[0].index === 1,
+        '测试 9.3: 用户消息只剩被隐藏的旧楼时，延迟入书规则仍判为已开口');
+    const visibleSystemOnly = [
+        { is_user: false, name: '艾莉丝', is_system: true, mes: '系统消息。' },
+        { is_user: true, name: '你', mes: '开始' }
+    ];
+    assertDeepEqual(computeChapters(baseSettings, visibleSystemOnly), [],
+        '测试 9.4: 没有 extra.bbs_hidden 的 is_system 楼层仍不入书');
 }
 
 console.log(`\n=== 章节派生测试结果: 通过: ${passCount}, 失败: ${failCount} ===`);

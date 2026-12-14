@@ -1,5 +1,5 @@
 /**
- * SillyTavern 小说连载阅读扩展 (Novel Stream) · v2.3.4
+ * SillyTavern 小说连载阅读扩展 (Novel Stream) · v2.3.5
  *
  * 一句话：把每一轮 AI 回复清洗、编排成规范小说章节，随时一键导出整本 TXT。
  *
@@ -53,6 +53,12 @@
  *   原先先删注释会把 </think> 一并删掉，剩余的 <think> 未闭合，被当成延伸到文末的
  *   辅助块，整篇正文被清空（导出提示「没有可导出的正文」）。现在注释内若是孤立的
  *   单个闭合标签则保留该标签，其余注释照常剔除。
+ *
+ * v2.3.5 变更（记忆插件隐藏的旧剧情楼层算回书稿）：
+ * - ST-BaiBai-Book 等记忆插件会用 /hide 隐藏已被摘要覆盖的旧楼层（is_system=true +
+ *   extra.bbs_hidden=true），原文仍在聊天记录里；此前导出直接跳过所有 is_system 楼层，
+ *   导致旧剧情从书稿里消失。现在带 extra.bbs_hidden 的隐藏楼层按真实剧情算回书稿，
+ *   真正的系统消息 / 工具楼仍排除。
  */
 
 import { getContext, extension_settings as ext_settings_raw } from '../../../extensions.js';
@@ -163,7 +169,7 @@ const saveSettingsDebounced = ctx.saveSettingsDebounced || ssd_raw;
 
 const EXTENSION_NAME = 'autoSaveTxt';
 const DEFAULT_SETTINGS = {
-    version: '2.3.4',                 // 设置结构版本（仅 stamped，无迁移分支）
+    version: '2.3.5',                 // 设置结构版本（仅 stamped，无迁移分支）
     enabled: true,                    // 小说连载总开关
     chapter_style: 'numbered_floor',  // 章节标题样式: numbered_floor / numbered / separator / dialogue
     naming_rule: 'char_chat',         // 文件命名规则: char_chat (角色名 - 对话名) / char_only (仅角色名)
@@ -682,12 +688,22 @@ function getCleanedMessage(msg, settings, sig) {
 /* ==================== 章节派生区（v2.0.0 无状态架构，Spec §5.2） ==================== */
 
 /**
+ * 记忆插件自动隐藏的旧剧情楼层（is_system=true 且带 extra.bbs_hidden）：
+ * 只是从上下文里隐藏，原文仍在聊天记录里，导出全书时应算回书稿。
+ * 区别于真正的系统消息 / 工具楼（没有该标记）。
+ */
+function isHiddenStoryFloor(message) {
+    return message?.is_system === true && message.extra?.bbs_hidden === true;
+}
+
+/**
  * 聊天记录中是否存在用户消息（问候语延迟入书规则的唯一判据，与 derive 共用防漂移）
+ * 被记忆插件隐藏的旧用户楼（extra.bbs_hidden）同样算作用户已开口。
  */
 function chatHasUserMessage(chatLog) {
     if (!Array.isArray(chatLog)) return false;
     for (const m of chatLog) {
-        if (m?.is_user && !m.is_system) return true;
+        if (m?.is_user && (!m.is_system || isHiddenStoryFloor(m))) return true;
     }
     return false;
 }
@@ -703,7 +719,7 @@ function getEmptyBookMessage(settings, chatLog) {
     if (isInterruptedStreamPlaceholder(chatLog.at(-1))) {
         return '回复中断，酒馆只保留了占位符。可重新生成后再导出。';
     }
-    const hasSource = chatLog.some((message) => message && !message.is_system
+    const hasSource = chatLog.some((message) => message && (!message.is_system || isHiddenStoryFloor(message))
         && (!message.is_user || settings.include_user_dialogue)
         && typeof message.mes === 'string' && message.mes.trim());
     return hasSource
@@ -717,6 +733,7 @@ function getEmptyBookMessage(settings, chatLog) {
  * - 延迟入书：聊天中不存在任何 is_user 消息 → 返回 []（尚未开始，问候语不占章）；
  *   否则从 index 0 开始编号，问候语即第 1 章。
  * - 跳过 is_user && !include_user_dialogue；跳过清洗后为空的楼层（不占号）。
+ * - 记忆插件隐藏的旧剧情楼层（extra.bbs_hidden）同样入书，不算系统消息。
  */
 function computeChapters(settings, chatLog) {
     if (!Array.isArray(chatLog)) return [];
@@ -726,7 +743,7 @@ function computeChapters(settings, chatLog) {
     let no = 0;
     for (let i = 0; i < chatLog.length; i++) {
         const msg = chatLog[i];
-        if (!msg || typeof msg !== 'object' || msg.is_system || isInterruptedStreamPlaceholder(msg)) continue;
+        if (!msg || typeof msg !== 'object' || (msg.is_system && !isHiddenStoryFloor(msg)) || isInterruptedStreamPlaceholder(msg)) continue;
         if (msg.is_user && !settings.include_user_dialogue) continue;
         const text = getCleanedMessage(msg, settings, sig);
         if (!text) continue;
@@ -1013,7 +1030,7 @@ function createFilterPreview() {
         select.disabled = index < 0;
         const chapter = byIndex.get(index);
         const reason = !selected ? '当前会话没有可预览的消息。'
-            : selected.is_system ? '系统消息未纳入书稿。'
+            : selected.is_system && !isHiddenStoryFloor(selected) ? '系统消息未纳入书稿。'
             : isInterruptedStreamPlaceholder(selected) ? '回复中断，酒馆只保留了占位符。'
             : !chatHasUserMessage(chatLog) ? '尚未开始对话。'
             : selected.is_user && !settings.include_user_dialogue ? '当前设置未收录用户发言。'
