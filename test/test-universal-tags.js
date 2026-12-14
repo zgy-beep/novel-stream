@@ -201,6 +201,19 @@ const cases = [
         name: '数字 HTML 实体的思维链标签同样剔除',
         input: '&#x3c;think&#x3e;推理&#x3c;/think&#x3e;正文保留。',
         expected: '　　正文保留。'
+    },
+    {
+        name: '思维链与审稿报告里的转义示例标签不会截断后续正文',
+        input: '<think>引用格式：&lt;prex&gt;示例&lt;/prex&gt; &lt;options&gt; &lt;summary&gt; &lt;comment&gt; &lt;so_seq&gt; 思考继续</think>\n'
+            + '<type>类型</type>\n<prex>报告里引用 &lt;game&gt;示例&lt;/game&gt;</prex>\n'
+            + '<content><maintext><game>真正的正文内容。</game></maintext>'
+            + '<options><option>A</option></options><summary>摘要</summary>'
+            + '<comment>注释</comment><so_seq>序列</so_seq></content>',
+        settings: {
+            include_tags: 'content,game,maintext',
+            exclude_tags: 'status,memory,details,variables,analysis,ooc,note,draft,system,log,prex,options,summary,comment,so_seq'
+        },
+        expected: '　　真正的正文内容。'
     }
 ];
 

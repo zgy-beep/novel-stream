@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/Version-2.3.2-brightgreen.svg?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.3.3-brightgreen.svg?style=flat-square)
 ![SillyTavern](https://img.shields.io/badge/SillyTavern-%3E%3D1.12.0-blue.svg?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Docker%20%7C%20NAS%20%7C%20Termux-orange.svg?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-purple.svg?style=flat-square)
@@ -41,7 +41,7 @@
 - **多角色群聊自动聚合**：智能识别群聊环境，将群内所有角色的回复统一编排进同一本群小说（`[群聊] 群名称 - 对话名.txt`），剧情连贯不撕裂。
 - **四阶段深度清洗引擎**：
   - 全自动剥离各类思考模型的思维链（`<think>`、`<cot>` 及各类反代无头闭合标签，通用支持 DeepSeek、Claude 等）；
-  - 思维链里被转义的标签也能识别：先还原 HTML 实体、数字实体、Unicode 和反斜杠转义（如 `&lt;think&gt;`、`\u003cthink\u003e`、`\<think\>`、`<\/think>`），再做黑白名单与思维链剥离，标签检测器同样可捕获；
+  - 思维链里被转义的标签也能识别：先还原 HTML 实体、数字实体、Unicode 和反斜杠转义（如 `&lt;think&gt;`、`\u003cthink\u003e`、`\<think\>`、`<\/think>`），再做黑白名单与思维链剥离，标签检测器同样可捕获；思考链或审稿报告里引用的未闭合示例标签不会截断后面的正文；
   - 过滤 HTML 注释与 `![图片](url)` 标记，回归纸质纯文字阅读体验；
   - 白名单模式：预设将正文写在 `<story>` 等标签内时，只提取该标签内容，自动丢弃外部所有杂乱元数据；
   - 黑名单模式：深度剥离 `<status>`、`<memory>`、`<ooc>`、`<variables>` 等信息卡，且带 sig 校验的清洗缓存，长聊天不重复计算；

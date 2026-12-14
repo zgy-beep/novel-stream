@@ -1,5 +1,5 @@
 /**
- * SillyTavern 小说连载阅读扩展 (Novel Stream) · v2.3.2
+ * SillyTavern 小说连载阅读扩展 (Novel Stream) · v2.3.3
  *
  * 一句话：把每一轮 AI 回复清洗、编排成规范小说章节，随时一键导出整本 TXT。
  *
@@ -42,6 +42,11 @@
  *   的标签定界符，再执行白 / 黑名单与思维链剥离；支持 &lt;think&gt;、
  *   \u003cthink\u003e、\<think\>、<\/think> 及双重转义。
  * - 只还原标签定界符，不改写标签名和正文；原有白名单、黑名单和嵌套规则保持不变。
+ *
+ * v2.3.3 变更（修复转义示例吞掉后续正文）：
+ * - 思考链 / 审稿报告里引用的未闭合转义标签会在还原后形成延伸到文末的假区间；
+ *   黑名单移除改为“父块先处理，起点已落在已移除范围内的子块直接跳过”，
+ *   不再让引用示例把后面的 <content> / <game> 一并截断。
  */
 
 import { getContext, extension_settings as ext_settings_raw } from '../../../extensions.js';
@@ -152,7 +157,7 @@ const saveSettingsDebounced = ctx.saveSettingsDebounced || ssd_raw;
 
 const EXTENSION_NAME = 'autoSaveTxt';
 const DEFAULT_SETTINGS = {
-    version: '2.3.2',                 // 设置结构版本（仅 stamped，无迁移分支）
+    version: '2.3.3',                 // 设置结构版本（仅 stamped，无迁移分支）
     enabled: true,                    // 小说连载总开关
     chapter_style: 'numbered_floor',  // 章节标题样式: numbered_floor / numbered / separator / dialogue
     naming_rule: 'char_chat',         // 文件命名规则: char_chat (角色名 - 对话名) / char_only (仅角色名)
@@ -591,7 +596,11 @@ function cleanNovelText(rawText, settings = {}) {
         const parts = [];
         let cursor = 0;
         for (const block of removed) {
-            if (block.end <= cursor) continue;
+            // 已被外层移除块覆盖的子块整块跳过。转义还原后，思维链/审稿报告里引用的
+            // 未闭合示例标签会形成“子块一直延伸到文末”的假区间；只看 block.end
+            // 会把它当作正文边界，连带吞掉后面的 <content>。父块一旦先处理，子块
+            // 的起点必然落在 cursor 之前，直接跳过即可。
+            if (block.start < cursor) continue;
             if (block.start > cursor) parts.push(text.slice(cursor, block.start));
             cursor = block.end;
             while (cursor < text.length && /\s/.test(text[cursor])) cursor++;
